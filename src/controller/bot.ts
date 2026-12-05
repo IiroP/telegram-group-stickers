@@ -11,11 +11,14 @@ import {
   senderInfo,
 } from "../utils/utils";
 import {
+  copyAnimatedSticker,
   createStickerFromBuffer,
   createStickerFromID,
   createStickerPack,
+  createVideoSticker,
   rotateStickerPack,
 } from "../services/bot";
+import { getAnimationFile, VideoStickerError } from "../services/videoSticker";
 import { createChatBubble } from "../services/chatBubble";
 import { Context, GrammyError } from "grammy";
 import { Message } from "grammy/types";
@@ -134,9 +137,14 @@ export const rotatePackController = async (ctx: Context) => {
   }
 };
 
+type StickerMedia = Pick<
+  Message,
+  "photo" | "sticker" | "animation" | "document" | "video"
+>;
+
 export const createStickerController = async (
   ctx: Context,
-  replyMessage?: Message,
+  replyMessage?: StickerMedia,
 ) => {
   const chatId = ctx.chat?.id;
   const userId = ctx.from?.id;
@@ -156,19 +164,41 @@ export const createStickerController = async (
   }
 
   if (caption.indexOf("#stiku") >= 0) {
-    const fileId = msg.photo?.pop()?.file_id || msg.sticker?.file_id;
-    if (!fileId) {
-      console.error("No fileId found");
-      return;
-    }
-
+    const sticker = msg.sticker;
+    const animation = getAnimationFile(msg);
+    const staticFileId = msg.photo?.at(-1)?.file_id ?? sticker?.file_id;
     try {
-      const packName = await createStickerFromID(
-        ctx.api,
-        fileId,
-        chatId,
-        getEmoji(caption) ?? ["🖼️"],
-      );
+      const emojis = getEmoji(caption);
+      if (sticker && (sticker.is_animated || sticker.is_video)) {
+        await copyAnimatedSticker(
+          ctx.api,
+          sticker,
+          chatId,
+          emojis ?? [sticker.emoji || "🖼️"],
+        );
+        await ctx.replyWithSticker(sticker.file_id);
+        return;
+      }
+
+      let packName: string;
+      if (animation) {
+        packName = await createVideoSticker(
+          ctx.api,
+          animation,
+          chatId,
+          emojis ?? ["🎞️"],
+        );
+      } else if (staticFileId) {
+        packName = await createStickerFromID(
+          ctx.api,
+          staticFileId,
+          chatId,
+          emojis ?? ["🖼️"],
+        );
+      } else {
+        await ctx.reply("Send a photo, GIF, or WebM, or reply to a sticker.");
+        return;
+      }
       const newSticker = (await ctx.api.getStickerSet(packName)).stickers.at(
         -1,
       );
@@ -184,6 +214,17 @@ export const createStickerController = async (
 };
 
 export const textStickerController = async (ctx: Context) => {
+  const media = ctx.message?.reply_to_message ?? ctx.message?.external_reply;
+  if (
+    media &&
+    (media.sticker?.is_animated ||
+      media.sticker?.is_video ||
+      getAnimationFile(media))
+  ) {
+    await createStickerController(ctx, media);
+    return;
+  }
+
   const message =
     ctx.message?.reply_to_message ?? messageFromExternalReply(ctx.message);
   if (message?.photo || message?.sticker) {
@@ -238,6 +279,10 @@ export const textStickerController = async (ctx: Context) => {
 
 const handleError = async (ctx: Context, error: unknown) => {
   console.error(error);
+  if (error instanceof VideoStickerError) {
+    await ctx.reply(error.message);
+    return;
+  }
   // Handle errors from DB
   if (error instanceof DataError) {
     await ctx.reply(
