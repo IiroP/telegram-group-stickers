@@ -9,8 +9,9 @@ _This part is subject to change_
 1. Group admin/owner adds the bot into the group, and sends command `/createPack`
    - Before this, user who wishes to create pack has to authorize the bot by sending `/start` to the bot with direct message (not in a group).
    - This creates the initial Sticker pack with Hello World sticker
-2. After the pack has been created, all images sent to the group with `#stiku (<emojis>)` as the caption are added to the pack
-   - Replying to existing image/sticker with `#stiku (<emojis>)` also adds it to the pack
+2. Send a photo, GIF, or WebM with a caption starting with `#stiku`, optionally followed by emoji (for example, `#stiku 😄`). You can also reply to the upload with `#stiku`. Send WebM as a file so Telegram keeps the format.
+   - GIF and WebM uploads up to 20 MB are converted to Telegram video stickers. The bot uses the first 3 seconds and removes audio.
+   - Reply to an existing sticker with `#stiku` to add it to the pack. Animated (.tgs) and video (.webm) stickers keep their original animation.
 
 The user who initially ran the `/createPack` command owns the sticker pack and can also manually edit the contents
 
@@ -40,6 +41,8 @@ You can also use Docker to run the application, build with `docker compose build
 A prebuilt multi-arch (amd64 and arm64) image is published to GitHub Container Registry on every push to `main` once CI passes: `docker pull ghcr.io/IiroP/telegram-group-stickers:latest`
 
 ## Requirements
+
+For GIF and WebM uploads, install FFmpeg with `ffmpeg` and `ffprobe` on your PATH and libvpx support enabled. The Docker image built from this repository includes these tools.
 
 If your system is not directly supported by [node-canvas](https://github.com/Automattic/node-canvas), check what system packages you have to install before running this app.
 

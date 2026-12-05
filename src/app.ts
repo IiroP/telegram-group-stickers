@@ -51,9 +51,11 @@ bot.on(":text").hears(/^#stiku/, (ctx) => {
 });
 
 // Listener for images
-bot.on(":photo").hears(/^#stiku/, (ctx) => {
-  createStickerController(ctx);
-});
+bot
+  .on([":photo", ":animation", ":document", ":video"])
+  .hears(/^#stiku/, (ctx) => {
+    createStickerController(ctx);
+  });
 
 // Start the bot
 bot.start();

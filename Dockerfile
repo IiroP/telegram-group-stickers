@@ -4,6 +4,7 @@ FROM node:22-alpine
 # Install native dependencies
 RUN apk add --update --no-cache build-base \
 	g++ \
+	ffmpeg \
 	cairo-dev \
 	pango-dev \
 	giflib-dev \
